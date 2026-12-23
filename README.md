@@ -2,8 +2,6 @@
 
 > 一个**真正能跑**的 RAG 系统:DeepSeek + ChromaDB + bge-m3。切分 / 检索融合 / 重排 / Prompt / 引用全手写;
 > **只有「调 LLM」这一步用了 `langchain-openai` 的 `ChatOpenAI` 薄封装**(不依赖 LangChain 的链 / Agent / 检索封装)。
-> 每个模块对应教程一章,读文章 + 看代码效果最好 → [www.wushixiongai.com/projects/rag-system](https://www.wushixiongai.com/projects/rag-system)
-
 ---
 
 ## 两条上手路径
@@ -171,7 +169,3 @@ rag_project/
 - **没装 sentence-transformers / chromadb,只想验证逻辑**:跑 `python3 tests/smoke_test.py`(零依赖)。
 - **想关掉重排 / 改写先跑通**:在 `.env` 里设 `USE_RERANK=0`、`USE_QUERY_REWRITE=0`。
 - **PDF 里中文乱码**:本项目用 reportlab 内置 `STSong-Light` 字体生成,跨平台正常。
-
-## License
-
-MIT
