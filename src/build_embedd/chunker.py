@@ -12,6 +12,8 @@ overlap 也对齐到完整句子,尽量不把一句话拦腰切断。
 import re
 from dataclasses import dataclass, field
 
+from src.config import CHUNK_SIZE
+
 from .loader import LoadedDoc
 
 # 结构边界:中文条款常见的「第N条 / 一、/(一)/ 1.」等;命中处优先开新块
@@ -45,7 +47,7 @@ def _split_units(text: str) -> list[str]:
         if not block:
             continue
         # 单个结构块不算太长就整体保留;太长则按句子拆成更小的单元
-        if len(block) <= 1024:
+        if len(block) <= CHUNK_SIZE * 2:
             units.append(block)
         else:
             units.extend(s for s in _SENT_RE.split(block) if s.strip())

@@ -25,7 +25,7 @@ class VectorStore:
         # 关掉 chroma 自带的 embedding(我们自己用 bge-m3 算好向量再传进来)
         # get_or_create_collection：打开一个已存在的向量集合；如果它不存在，就根据给定的配置创建一个新的集合
         self._col = self._client.get_or_create_collection(
-            name=collection, metadata={"hnsw:space": "cosine"}  # 指定 HNSW 索引的距离度量方法：余弦距离，不指定的话 chromabd 默认L2（欧几里得距离的平方）
+            name=collection, metadata={"hnsw:space": "cosine"}  # 指定 HNSW 索引的距离度量方法：余弦距离，不指定的话 chromadb 默认L2（欧几里得距离的平方）
         )
 
     def add(self, chunks: list[Chunk], embeddings: list[list[float]]) -> None:

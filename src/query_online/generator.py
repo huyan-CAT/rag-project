@@ -1,10 +1,11 @@
 """答案生成模块 —— 参考文章第 9 章(带引用的答案生成)。
 
 把检索到的上下文塞进 prompt,调 LLM 生成答案,并要求标注引用来源,
-做到「有据可查、不瞎编」。参考文章:https://www.wsxdmx.com/projects/rag-system/c/09-citation
+做到「有据可查、不瞎编」。
 """
 
 from dataclasses import dataclass, field
+import re
 
 from .. import config
 from .retriever import RetrievedChunk
@@ -29,7 +30,7 @@ class Answer:
 def _format_contexts(contexts: list[RetrievedChunk]) -> str:
     """把检索到的 chunk 编号排版成【参考资料】块，供 prompt 引用。"""
     blocks = []
-    for i, rc in enumerate(contexts, start=1):
+    for i, rc in enumerate(contexts, start=1):  # 从1开始
         blocks.append(f"[{i}] (来源:{rc.chunk.source}) {rc.chunk.text}")
     return "\n\n".join(blocks)
 
@@ -66,6 +67,12 @@ def generate(query: str, contexts: list[RetrievedChunk]) -> Answer:
         )
     resp = llm.invoke(build_messages(query, contexts))
     text = resp.content or ""
-    sources = sorted({rc.chunk.source for rc in contexts}) # 所有chunk来源， 不是真正在answer里被引用的那些
-
+    
+    # 只需要保留答案真正引用到的来源
+    cited = [int(n) for n in re.findall(r"\[(\d+)\]", text)]
+    sources = sorted({contexts[i - 1].chunk.source # contexts的序号从1开始，【1】对应context[0]
+                    for i in cited 
+                    if 1 <= i <= len(contexts)})  
+    if not sources:
+        sources = sorted({rc.chunk.source for rc in contexts})  # {集合推导式}，会自动去重
     return Answer(text=text, sources=sources)  
