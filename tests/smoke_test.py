@@ -47,6 +47,7 @@ class FakeStore:
     def __init__(self, chunks, embedder):
         self.chunks = chunks
         self.vecs = embedder.encode([c.text for c in chunks])
+        self.calls = 0
 
     @staticmethod
     def _cos(a, b):
@@ -55,13 +56,14 @@ class FakeStore:
         nb = sum(y * y for y in b) ** 0.5
         return dot / (na * nb) if na and nb else 0.0
 
-    def query(self, query_embedding, top_k=5):
+    def query(self, query_embedding, top_n=5):
+        self.calls += 1
         scored = sorted(
             range(len(self.chunks)),
             key=lambda i: self._cos(query_embedding, self.vecs[i]),
             reverse=True,
         )
-        return [self.chunks[i] for i in scored[:top_k]]
+        return [self.chunks[i] for i in scored[:top_n]]
 
     def all_chunks(self):
         return self.chunks
@@ -102,6 +104,8 @@ def main() -> None:
     check("检索有结果", len(hits) > 0)
     check("命中『核辐射』所在 chunk", any("核辐射" in h.chunk.text for h in hits))
     check("结果按 RRF 分降序", all(hits[i].score >= hits[i + 1].score for i in range(len(hits) - 1)))
+    check("向量路确实被调用过", store.calls > 0, f"实际 {store.calls}")
+
 
     print("== 3. Query 改写(规则兜底,无 key)==")
     # 这一段验证的是「没 key 时的规则兜底」: 临时关掉 LLM 改写,
