@@ -3,7 +3,6 @@
 向量检索擅长「意思相近」,BM25 擅长「关键词精确命中」,两者互补。
 本模块做双路检索 + 融合(RRF),既能查到同义改写,也不漏专有名词。
 RRF(Reciprocal Rank Fusion)只看排名不看分数,天然绕开「两套分数量纲不同」的麻烦。
-参考文章:https://www.wsxdmx.com/projects/rag-system/c/05-retrieval
 """
 
 import math
@@ -13,6 +12,8 @@ from dataclasses import dataclass
 from ..build_embedd.chunker import Chunk
 from ..build_embedd.embedder import Embedder
 from ..build_embedd.vectorstore import VectorStore
+import logging
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -104,11 +105,12 @@ class Retriever:
 
         # 语义查询。向量路(库为空 / 没装 embedding 模型时自动跳过,不至于崩)
         try:
+        # 向量路
             qv = self.embedder.encode_query(query)
             ranked_lists.append(self.store.query(qv, top_n=top_n))
         
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug("查询失误，向量路已跳过: %s", e, exc_info=True)
 
         # BM25 路
         if self._bm25 is not None:
