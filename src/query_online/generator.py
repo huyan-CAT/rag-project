@@ -14,7 +14,7 @@ from .retriever import RetrievedChunk
 _SYSTEM_PROMPT = (
     "你是严谨的保险客服助手。请严格遵守:\n"
     "1) 只能依据【参考资料】回答,资料里没有的信息,直接说「根据现有资料无法确定」,绝不编造;\n"
-    "2) 在用到资料的地方,用 [编号] 标注来源(对应资料前的序号),做到有据可查;\n"
+    "2) 在用到资料的地方用 [编号] 标注,编号必须是上面资料里真实存在的序号;每个[n] 只用在其原话真正支持的那句话后面,资料里没写的内容不挂编号,不要把多条资料的内容合并到一句里只标一个编号,也不要用没有引用到的编号凑数;\n"
     "3) 回答简洁、用词通俗,面向没有保险背景的普通用户。"
 )
 
@@ -68,11 +68,12 @@ def generate(query: str, contexts: list[RetrievedChunk]) -> Answer:
     resp = llm.invoke(build_messages(query, contexts))
     text = resp.content or ""
     
-    # 只需要保留答案真正引用到的来源
-    cited = [int(n) for n in re.findall(r"\[(\d+)\]", text)]
-    sources = sorted({contexts[i - 1].chunk.source # contexts的序号从1开始，【1】对应context[0]
-                    for i in cited 
-                    if 1 <= i <= len(contexts)})  
-    if not sources:
-        sources = sorted({rc.chunk.source for rc in contexts})  # {集合推导式}，会自动去重
+    # 只需要保留答案真正引用到的来源 并且 瞎编的丢弃
+    cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(contexts)})
+    if cited:
+        sources = [f"[{i}] {contexts[i - 1].chunk.source}#{contexts[i - 1].chunk.chunk_id}"
+                   for i in cited] # contexts的序号从1开始，【1】对应context[0]
+    else:
+        # 模型没写编号 -> 把全部资料编号出来，方便人工核对
+        sources =[f"[{i}] {rc.chunk.source}#{rc.chunk.chunk_id}" for i, rc in enumerate(contexts, 1)]
     return Answer(text=text, sources=sources)  
