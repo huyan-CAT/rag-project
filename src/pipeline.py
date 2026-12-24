@@ -89,11 +89,12 @@ class RAGPipeline:
        
         candidates = sorted(pool.values(), key=lambda rc: rc.score, reverse=True)
         print(f"检索完成。候选chunk为: {candidates}")
+
         # 重排开关。没开重排就直接取候选池前 K
         if self.reranker is not None and candidates:
             print(f"【rerank】正在进行")
             contexts = self.reranker.rerank(
-                query, 
+                pq.rewritten, 
                 candidates, 
                 top_k=config.RERANK_TOP_K)
         else:
