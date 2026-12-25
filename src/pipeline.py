@@ -15,7 +15,7 @@ from .build_embedd.embedder import Embedder
 from .build_embedd.loader import load_dir
 from .build_embedd.vectorstore import VectorStore
 from .query_online.generator import Answer, generate
-from .query_online.query_processor import process_query
+from .query_online.query_processor import ProcessedQuery, process_query
 from .query_online.reranker import Reranker
 from .query_online.retriever import RetrievedChunk, Retriever
 
@@ -61,32 +61,26 @@ class RAGPipeline:
         self._refresh_retriever()  # 让新入库的 chunk 立刻对 BM25 路可见
         return len(all_chunks)
 
-    def ask(self, query: str) -> Answer:
-        """在线问答:查询改写 → 双路检索(含扩展)→ 重排 → 带引用生成。
+    def _retrieve_contexts(self, pq: ProcessedQuery) -> list[RetrievedChunk]:
+        """检索段(不含生成):多查询双路召回 → 候选池合并 → 重排,返回上下文列表。
 
-        Args:
-            query: 用户问题
-
-        Returns:
-            Answer:带引用的答案
+        从 ask() 原样搬出:让评估脚本能单独拿到 top-K 上下文(算 Recall@k),
+        也便于把「检索质量」和「生成质量」分开评估。
         """
-        
-        pq = process_query(query) # 改写后的query
-        print(f"【query 改写】改写后的query: {pq}\n")
         # 用「改写 + 扩展」的多个查询各召回一批,按 chunk 去重合并成候选池
         pool: dict[str, RetrievedChunk] = {}
         # 从候选问题里每次选一个出来
         for q in pq.all_queries()[:3]:
             print(f"【retrieve】正在进行检索……\n")
             for rc in self.retriever.retrieve(
-                q, 
-                top_k=config.RETRIEVE_TOP_N, 
+                q,
+                top_k=config.RETRIEVE_TOP_N,
                 top_n=config.RETRIEVE_TOP_N
                 ):
                 key = f"{rc.chunk.source}#{rc.chunk.chunk_id}"
                 if key not in pool or rc.score > pool[key].score:
                     pool[key] = rc
-       
+
         candidates = sorted(pool.values(), key=lambda rc: rc.score, reverse=True)
         print(f"检索完成。候选chunk为: {candidates}")
 
@@ -97,7 +91,18 @@ class RAGPipeline:
                 pq.rewritten, 
                 candidates, 
                 top_k=config.RERANK_TOP_K)
-        else:
-            contexts = candidates[: config.RERANK_TOP_K]
+        return candidates[: config.RERANK_TOP_K]
 
+    def ask(self, query: str) -> Answer:
+        """在线问答:查询改写 → 双路检索(含扩展)→ 重排 → 带引用生成。
+
+        Args:
+            query: 用户问题
+
+        Returns:
+            Answer:带引用的答案
+        """
+        pq = process_query(query)  # 改写后的query
+        print(f"【query 改写】改写后的query: {pq}\n")
+        contexts = self._retrieve_contexts(pq)
         return generate(query, contexts)
