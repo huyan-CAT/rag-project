@@ -6,6 +6,7 @@ chroma_data/
 
 # 合成测试数据(由 scripts/generate_synthetic_data.py 生成,不入库)
 data/sample_docs/*.pdf
+data/sample_docs/*.md
 
 # Python
 __pycache__/
