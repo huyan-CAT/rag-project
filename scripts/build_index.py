@@ -1,6 +1,6 @@
 """一键建库脚本 —— 离线把 data/sample_docs/ 下的文档灌进向量库。
 
-流程:加载 PDF → 结构感知切分 → bge-m3 向量化 → 写入 ChromaDB。
+流程:加载文档(PDF / Markdown) → 结构感知切分 → bge-m3 向量化 → 写入 ChromaDB。
 建一次库即可,之后反复用 scripts/ask.py 提问,不必每次重建。
 
 依赖:sentence-transformers(首次会下载 bge-m3,约 2GB)+ chromadb。
@@ -20,11 +20,17 @@ from src.config import CHROMA_DIR, DATA_DIR
 
 console = Console()
 
+# 建库认的后缀:PDF + Markdown(与 src/build_embedd/loader.py 保持一致)
+SUPPORTED_SUFFIXES = {".pdf", ".md", ".markdown"}
+
 
 def main() -> None:
-    if not any(DATA_DIR.glob("*.pdf")):
+    has_docs = DATA_DIR.is_dir() and any(
+        p.suffix.lower() in SUPPORTED_SUFFIXES for p in DATA_DIR.iterdir() if p.is_file()
+    )
+    if not has_docs:
         console.print(
-            "[red]❌ data/sample_docs/ 下没有 PDF。[/red]\n"
+            "[red]❌ data/sample_docs/ 下没有可用的文档(PDF / Markdown)。[/red]\n"
             "   先生成测试数据:python3 scripts/generate_synthetic_data.py"
         )
         sys.exit(1)

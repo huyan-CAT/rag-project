@@ -1,6 +1,6 @@
 """极简问答(30 秒建立信心)—— 不建向量库、不下载 Embedding 模型。
 
-它故意用最朴素的 ad-hoc 逻辑(读 PDF → 定长切分 → 关键词检索 → 调 LLM),
+它故意用最朴素的 ad-hoc 逻辑(读文档 → 定长切分 → 关键词检索 → 调 LLM),
 只依赖 openai / pypdf / rich,跑得飞快,用来确认「环境通了、能跑出答案」。
 想看完整的向量检索 + 重排 + 引用,请用 build_index.py + ask.py。
 
@@ -29,12 +29,18 @@ from src.config import (
 console = Console()
 
 
-def load_all_pdfs() -> list[dict]:
-    """加载 data/sample_docs/ 下所有 PDF,返回 [{source, text}, ...]。"""
+def load_all_docs() -> list[dict]:
+    """加载 data/sample_docs/ 下所有文档(PDF + Markdown),返回 [{source, text}, ...]。"""
     docs = []
-    for pdf_path in sorted(DATA_DIR.glob("*.pdf")):
-        text = "".join(page.extract_text() or "" for page in PdfReader(pdf_path).pages)
-        docs.append({"source": pdf_path.name, "text": text})
+    for path in sorted(p for p in DATA_DIR.iterdir() if p.is_file()):
+        suffix = path.suffix.lower()
+        if suffix == ".pdf":
+            text = "".join(page.extract_text() or "" for page in PdfReader(path).pages)
+        elif suffix in {".md", ".markdown"}:
+            text = path.read_text(encoding="utf-8")
+        else:
+            continue
+        docs.append({"source": path.name, "text": text})
     return docs
 
 
@@ -83,7 +89,7 @@ def main() -> None:
     query = sys.argv[1]
 
     console.print("📚 加载文档…")
-    docs = load_all_pdfs()
+    docs = load_all_docs()
     if not docs:
         console.print("[red]❌ data/sample_docs/ 下没有 PDF,请先运行:python3 scripts/generate_synthetic_data.py[/red]")
         sys.exit(1)
