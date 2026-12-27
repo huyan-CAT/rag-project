@@ -59,6 +59,43 @@ python3 tests/smoke_test.py
 它用「假 Embedder + 内存向量库」替换重型组件,但**真实地**跑切分、向量+BM25+RRF 融合、
 Query 改写、带引用 prompt 构造、拒答——几秒钟验证整条装配链路逻辑正确。
 
+单元测试(pytest,同样零依赖、不联网、不加载模型):
+
+```bash
+python3 -m pytest tests -q        # 31 个单测,不到 1 秒
+```
+
+---
+
+## 评估:检索质量怎么样(先建好库)
+
+`scripts/evaluate.py` 只评**检索段**:对 `data/eval/sample_qa.jsonl` 的 20 道题走
+「改写 → 多查询双路召回 → 重排」,看题目的期望来源(`source` 字段)有没有落在 top-K 里,
+算 Hit@1 / Hit@3 / Hit@5 和 MRR(平均倒数排名)。`source=none` 的那道超纲题是拒答题,
+单列不计分。
+
+```bash
+python3 scripts/evaluate.py                 # 规则改写 + 不重排:快、免费、可复现
+python3 scripts/evaluate.py --rerank        # 加 Cross-Encoder 重排(要加载重排模型)
+python3 scripts/evaluate.py --rewrite       # 开 LLM 改写(需要 key)
+python3 scripts/evaluate.py --top-k 3 --out report.json   # 只看前 3 条,并把逐题结果写成 JSON
+```
+
+> 改写/重排开关是 `config` 的模块级常量(import 时读环境变量),脚本按 CLI 参数**显式**覆盖它们,
+> `.env` 里的开关在评估时不生效——同一条命令永远得到同一份结果。
+
+当前基线(`CHUNK_SIZE=512` / `CHUNK_OVERLAP=50` / 库中 9 个 chunk / 规则改写 + 不重排):
+
+| 指标 | 值 |
+|---|---|
+| Hit@1 | 7/19(36.8%) |
+| Hit@3 | 17/19(89.5%) |
+| Hit@5 | 19/19(100.0%) |
+| MRR | 0.6404 |
+
+改切分 / 检索参数后,照「改参数 → 重建索引 → 重跑 evaluate.py → 对比」走一遍,不劣于旧值才保留
+(详解见 [docs/architecture.md](docs/architecture.md))。
+
 ---
 
 ## 项目结构
@@ -69,36 +106,44 @@ rag_project/
 ├── requirements.txt           ← 依赖(已钉版本)
 ├── .env.example               ← 配置模板,复制成 .env 填 key
 │
-├── rag/                       ← 核心包:按流水线阶段分层,每个模块对应教程一章,全部已实现
+├── rag/                       ← 核心包:按流水线阶段分层,每个阶段一个目录,全部已实现
 │   ├── config.py              ← 集中配置(路径 / key / 各种默认参数)
 │   ├── types.py               ← 数据契约:LoadedDoc / Chunk / RetrievedChunk / ProcessedQuery / Answer(零依赖)
 │   ├── pipeline.py            ← 唯一「装配车间」:把下面各阶段串成完整链路(build_index / ask)
 │   ├── ingest/                ← 阶段① 离线建库: 文档 → chunk
-│   │   ├── loader.py          ← PDF / Markdown 加载(第 3 章)
-│   │   └── chunker.py         ← 结构感知切分(第 3 章)
+│   │   ├── loader.py          ← PDF / Markdown 加载
+│   │   └── chunker.py         ← 结构感知切分
 │   ├── store/                 ← 基础设施(离线写 / 在线读共用)
-│   │   ├── embedder.py        ← bge-m3 向量化(第 4 章,惰性加载)
-│   │   └── vectorstore.py     ← ChromaDB 封装(第 5 章)
+│   │   ├── embedder.py        ← bge-m3 向量化(惰性加载)
+│   │   └── vectorstore.py     ← ChromaDB 封装
 │   ├── retrieve/              ← 阶段② 在线检索: 问题 → 候选片段
-│   │   ├── query_processor.py ← Query 改写 / 扩展(第 7 章,无 key 自动降级规则版)
-│   │   ├── retriever.py       ← 向量 + BM25 双路 + RRF 融合(第 5 章)
-│   │   └── reranker.py        ← Cross-Encoder 重排(第 6 章,惰性加载)
+│   │   ├── query_processor.py ← Query 改写 / 扩展(无 key 自动降级规则版)
+│   │   ├── bm25.py            ← BM25 关键词路(纯标准库,jieba 可选)
+│   │   ├── retriever.py       ← 向量 + BM25 双路 + RRF 融合
+│   │   └── reranker.py        ← Cross-Encoder 重排(惰性加载)
 │   └── generate/              ← 阶段③ 在线生成: 候选片段 → 带引用的答案
-│       └── generator.py       ← 调 LLM 生成带引用的答案 + 拒答(第 9 章)
+│       ├── prompts.py         ← 系统提示 + 【参考资料】排版(build_messages,纯函数)
+│       └── generator.py       ← 调 LLM 生成带引用的答案 + 拒答
 │
 ├── scripts/
 │   ├── generate_synthetic_data.py  ← 合成测试语料(PDF + Markdown)
 │   ├── quickstart.py               ← 路径 A:免建库快速体验
 │   ├── build_index.py              ← 路径 B:建索引(向量库)
-│   └── ask.py                      ← 路径 B:完整链路问答
+│   ├── ask.py                      ← 路径 B:完整链路问答
+│   └── evaluate.py                 ← 离线评估检索质量:Hit@1/3/5 + MRR
 │
 ├── tests/
-│   └── smoke_test.py          ← 零依赖冒烟测试(核查装配逻辑)
+│   ├── smoke_test.py          ← 零依赖冒烟测试(核查装配逻辑)
+│   ├── conftest.py            ← pytest 公共夹具(假 Embedder / 假向量库)
+│   └── test_*.py              ← pytest 单测(切分 / 加载 / BM25 / 检索 / 改写 / prompt)
+│
+├── docs/
+│   └── architecture.md        ← 架构说明:职责分工、依赖方向、调用链、评估闭环
 │
 ├── data/
 │   ├── sample_docs/           ← 合成测试语料(运行脚本后生成,.gitignore)
 │   ├── index/                 ← 索引数据(向量库,build_index 后生成,.gitignore,可随时重建)
-│   └── eval/sample_qa.jsonl   ← 评估集:20 道问答 + 标准答案(配合第 10 章评估)
+│   └── eval/sample_qa.jsonl   ← 评估集:20 道问答 + 标准答案(配合 scripts/evaluate.py)
 ```
 
 > 重型依赖(chromadb / sentence-transformers / langchain-openai / pypdf)都是**惰性导入**——只 import
@@ -118,7 +163,7 @@ rag_project/
 |---|---|---|---|
 | `.env`(本机私有) | 敏感信息、换机器就不同的值、能力开关 | `DEEPSEEK_API_KEY`、`LLM_MODEL`、`INDEX_DIR`、`USE_RERANK` | ❌(模板 `.env.example` 入库) |
 | `rag/config.py`(代码) | 所有默认值、类型转换、派生路径、启动校验 | `PROJECT_ROOT`、`DATA_DIR`、`INDEX_DIR`、`CHUNK_SIZE`、`validate_config()` | ✅ |
-| 实验配置(评估时,后续引入) | 会影响指标、必须可复现的参数 | `chunk_size`、`top_k` | ✅ 随评估结果一起记录 |
+| 实验配置(由 `scripts/evaluate.py --out` 随报告记录) | 会影响指标、必须可复现的参数 | `chunk_size`、`chunk_overlap`、`top_k`、改写/重排开关 | ✅ 随评估报告一起存档 |
 
 一个值该放哪,依次问四句:
 
@@ -139,17 +184,17 @@ rag_project/
 
 ## 参考文章
 
-`rag/` 每个模块都对应教程中的一章:
+`rag/` 每个模块对应的教程文章:
 
 | 模块 | 参考文章 |
 |------|---------|
-| `ingest/loader.py` / `ingest/chunker.py` | [第 3 章 · 文档预处理与切分](https://www.wushixiongai.com/projects/rag-system/c/03-chunking) |
-| `store/embedder.py` | [第 4 章 · Embedding 选型](https://www.wushixiongai.com/projects/rag-system/c/04-embedding) |
-| `store/vectorstore.py` / `retrieve/retriever.py` | [第 5 章 · 检索召回](https://www.wushixiongai.com/projects/rag-system/c/05-retrieval) |
-| `retrieve/reranker.py` | [第 6 章 · 重排与检索优化](https://www.wushixiongai.com/projects/rag-system/c/06-reranking) |
-| `retrieve/query_processor.py` | [第 7 章 · Query 理解与改写](https://www.wushixiongai.com/projects/rag-system/c/07-query-understanding) |
-| `generate/generator.py` | [第 9 章 · 上下文问答与引用溯源](https://www.wushixiongai.com/projects/rag-system/c/09-citation) |
-| `data/eval/sample_qa.jsonl` | [第 10 章 · 系统评估与上线优化](https://www.wushixiongai.com/projects/rag-system/c/10-evaluation) |
+| `ingest/loader.py` / `ingest/chunker.py` | [文档预处理与切分](https://www.wushixiongai.com/projects/rag-system/c/03-chunking) |
+| `store/embedder.py` | [Embedding 选型](https://www.wushixiongai.com/projects/rag-system/c/04-embedding) |
+| `store/vectorstore.py` / `retrieve/retriever.py` / `retrieve/bm25.py` | [检索召回](https://www.wushixiongai.com/projects/rag-system/c/05-retrieval) |
+| `retrieve/reranker.py` | [重排与检索优化](https://www.wushixiongai.com/projects/rag-system/c/06-reranking) |
+| `retrieve/query_processor.py` | [Query 理解与改写](https://www.wushixiongai.com/projects/rag-system/c/07-query-understanding) |
+| `generate/prompts.py` / `generate/generator.py` | [上下文问答与引用溯源](https://www.wushixiongai.com/projects/rag-system/c/09-citation) |
+| `data/eval/sample_qa.jsonl` / `scripts/evaluate.py` | [系统评估与上线优化](https://www.wushixiongai.com/projects/rag-system/c/10-evaluation) |
 
 ## 测试数据说明
 
@@ -175,6 +220,6 @@ rag_project/
   建议国内镜像:`pip3 install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple`。
   只想跑路径 A 的话,装 `openai pypdf reportlab rich` 就够了。
 - **`ask.py` 提示向量库是空的**:先 `python3 scripts/build_index.py` 建库;或用 `quickstart.py` 免建库。
-- **没装 sentence-transformers / chromadb,只想验证逻辑**:跑 `python3 tests/smoke_test.py`(零依赖)。
+- **没装 sentence-transformers / chromadb,只想验证逻辑**:跑 `python3 tests/smoke_test.py`(零依赖)或 `python3 -m pytest tests -q`。
 - **想关掉重排 / 改写先跑通**:在 `.env` 里设 `USE_RERANK=0`、`USE_QUERY_REWRITE=0`。
 - **PDF 里中文乱码**:本项目用 reportlab 内置 `STSong-Light` 字体生成,跨平台正常。
