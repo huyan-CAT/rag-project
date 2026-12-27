@@ -1,8 +1,7 @@
-"""重排模块 —— 参考文章第 6 章(重排与检索优化)。
+"""重排模块 —— 用 Cross-Encoder 对候选精排。
 
 检索召回讲究「快而广」,难免混进不相关的块。重排用更重的 cross-encoder
 模型对候选逐一精算相关性,把真正相关的顶到前面,再喂给 LLM。
-参考文章:https://www.wsxdmx.com/projects/rag-system/c/06-reranking
 """
 
 from ..types import RetrievedChunk

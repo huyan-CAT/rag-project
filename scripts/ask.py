@@ -1,7 +1,7 @@
 """完整版问答 —— 调用 rag/pipeline.py 的端到端链路。
 
-链路:Query 改写(第7章)→ 向量+BM25 双路检索(第5章)→ Cross-Encoder 重排(第6章)
-     → 带引用的答案生成(第9章)。
+链路:Query 改写 → 向量+BM25 双路检索 → Cross-Encoder 重排
+     → 带引用的答案生成。
 
 前置:
   1) python scripts/generate_synthetic_data.py   # 造测试 PDF

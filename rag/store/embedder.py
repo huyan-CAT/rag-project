@@ -1,8 +1,7 @@
-"""Embedding 模块 —— 参考文章第 4 章(Embedding 选型)。
+"""Embedding 模块 —— 文本向量化(bge-m3)。
 
 把文本转成向量,让「意思相近」可以用「向量距离近」来衡量。
 默认用 bge-m3 本地推理(中文友好、不花钱、数据不出本机)。
-参考文章:https://www.wsxdmx.com/projects/rag-system/c/04-embedding
 """
 
 

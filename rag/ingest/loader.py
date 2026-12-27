@@ -1,8 +1,7 @@
-"""文档加载模块 —— 参考文章第 3 章(文档预处理与切分)的「加载」环节。
+"""文档加载模块 —— 文档预处理与切分的「加载」环节。
 
 把磁盘上的文档读成纯文本 + 元数据,交给下游切分。
 支持两种格式:PDF(pypdf 抽文本)、Markdown(直接读 UTF-8 文本)。
-参考文章:https://www.wsxdmx.com/projects/rag-system/c/03-chunking
 """
 
 import logging

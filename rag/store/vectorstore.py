@@ -1,7 +1,7 @@
-"""向量库模块 —— ChromaDB 本地封装,参考文章第 5 章(检索召回)的存储侧。
+"""向量库模块 —— ChromaDB 本地封装。
 
 负责把 chunk 的向量存起来、按相似度查回来。用 ChromaDB 本地持久化,
-零运维、clone 即用。参考文章:https://www.wsxdmx.com/projects/rag-system/c/05-retrieval
+零运维、clone 即用。
 """
 
 from pathlib import Path
