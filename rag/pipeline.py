@@ -92,6 +92,9 @@ class RAGPipeline:
                 pq.rewritten, 
                 candidates, 
                 top_k=config.RERANK_TOP_K)
+            return contexts
+
+        # 没开重排，直接返回前 top_k 个候选
         return candidates[: config.RERANK_TOP_K]
 
     def ask(self, query: str) -> Answer:

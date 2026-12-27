@@ -4,7 +4,7 @@
 只依赖 openai / pypdf / rich,跑得飞快,用来确认「环境通了、能跑出答案」。
 想看完整的向量检索 + 重排 + 引用,请用 build_index.py + ask.py。
 
-用法:python3 scripts/quickstart.py "等待期是多少天?"
+用法:python scripts/quickstart.py "等待期是多少天?"
 """
 
 import sys
