@@ -19,7 +19,7 @@
 cd rag_project
 pip3 install openai pypdf reportlab rich         # 轻量依赖即可
 cp .env.example .env                              # 填入 DEEPSEEK_API_KEY
-python3 scripts/generate_synthetic_data.py        # 造 3 份虚构保险 PDF
+python3 scripts/generate_synthetic_data.py        # 造 8 份虚构保险语料(6 PDF + 2 Markdown)
 python3 scripts/quickstart.py "等待期是多少天?"    # 朴素检索 + LLM,秒出答案
 ```
 
@@ -29,7 +29,7 @@ python3 scripts/quickstart.py "等待期是多少天?"    # 朴素检索 + LLM,�
 cd rag_project
 pip3 install -r requirements.txt                  # 含 chromadb + sentence-transformers
 cp .env.example .env                              # 填入 DEEPSEEK_API_KEY
-python3 scripts/generate_synthetic_data.py        # 造测试 PDF
+python3 scripts/generate_synthetic_data.py        # 造测试语料(PDF + Markdown)
 python3 scripts/build_index.py                     # 切分 + bge-m3 向量化 + 入 ChromaDB(只需一次)
 python3 scripts/ask.py "核辐射保不保?"            # 改写→双路检索→重排→带引用生成
 ```
@@ -69,51 +69,55 @@ rag_project/
 ├── requirements.txt           ← 依赖(已钉版本)
 ├── .env.example               ← 配置模板,复制成 .env 填 key
 │
-├── src/                       ← 核心包,每个模块对应教程一章,全部已实现
+├── rag/                       ← 核心包:按流水线阶段分层,每个模块对应教程一章,全部已实现
 │   ├── config.py              ← 集中配置(路径 / key / 各种默认参数)
-│   ├── pipeline.py            ← 把以下两个子包串成完整链路(build_index / ask)
-│   ├── build_embedd/          ← ① 离线建库: 文档 → chunk → 向量库
-│   │   ├── loader.py          ← PDF 加载(第 3 章)
-│   │   ├── chunker.py         ← 结构感知切分(第 3 章)
+│   ├── types.py               ← 数据契约:LoadedDoc / Chunk / RetrievedChunk / ProcessedQuery / Answer(零依赖)
+│   ├── pipeline.py            ← 唯一「装配车间」:把下面各阶段串成完整链路(build_index / ask)
+│   ├── ingest/                ← 阶段① 离线建库: 文档 → chunk
+│   │   ├── loader.py          ← PDF / Markdown 加载(第 3 章)
+│   │   └── chunker.py         ← 结构感知切分(第 3 章)
+│   ├── store/                 ← 基础设施(离线写 / 在线读共用)
 │   │   ├── embedder.py        ← bge-m3 向量化(第 4 章,惰性加载)
 │   │   └── vectorstore.py     ← ChromaDB 封装(第 5 章)
-│   └── query_online/          ← ② 在线问答: 问题 → 带引用的答案
-│       ├── query_processor.py ← Query 改写 / 扩展(第 7 章,无 key 自动降级规则版)
-│       ├── retriever.py       ← 向量 + BM25 双路 + RRF 融合(第 5 章)
-│       ├── reranker.py        ← Cross-Encoder 重排(第 6 章,惰性加载)
+│   ├── retrieve/              ← 阶段② 在线检索: 问题 → 候选片段
+│   │   ├── query_processor.py ← Query 改写 / 扩展(第 7 章,无 key 自动降级规则版)
+│   │   ├── retriever.py       ← 向量 + BM25 双路 + RRF 融合(第 5 章)
+│   │   └── reranker.py        ← Cross-Encoder 重排(第 6 章,惰性加载)
+│   └── generate/              ← 阶段③ 在线生成: 候选片段 → 带引用的答案
 │       └── generator.py       ← 调 LLM 生成带引用的答案 + 拒答(第 9 章)
 │
 ├── scripts/
-│   ├── generate_synthetic_data.py  ← 合成测试 PDF
+│   ├── generate_synthetic_data.py  ← 合成测试语料(PDF + Markdown)
 │   ├── quickstart.py               ← 路径 A:免建库快速体验
-│   ├── build_index.py              ← 路径 B:建向量库
+│   ├── build_index.py              ← 路径 B:建索引(向量库)
 │   └── ask.py                      ← 路径 B:完整链路问答
 │
 ├── tests/
-│   ├── smoke_test.py          ← 零依赖冒烟测试(核查装配逻辑)
-│   └── sample_qa.jsonl        ← 评估集:20 道问答 + 标准答案(配合第 10 章评估)
+│   └── smoke_test.py          ← 零依赖冒烟测试(核查装配逻辑)
 │
-├── data/sample_docs/          ← 合成 PDF(运行脚本后生成,.gitignore)
-└── chroma_data/               ← 向量库(build_index 后生成,.gitignore,可随时重建)
+├── data/
+│   ├── sample_docs/           ← 合成测试语料(运行脚本后生成,.gitignore)
+│   ├── index/                 ← 索引数据(向量库,build_index 后生成,.gitignore,可随时重建)
+│   └── eval/sample_qa.jsonl   ← 评估集:20 道问答 + 标准答案(配合第 10 章评估)
 ```
 
-> 重型依赖(chromadb / sentence-transformers / langchain-openai)都是**惰性导入**——只 import
-> `src` 不会触发模型下载或要求 key,所以冒烟测试和 CI 能零依赖跑起来。
+> 重型依赖(chromadb / sentence-transformers / langchain-openai / pypdf)都是**惰性导入**——只 import
+> `rag` 不会触发模型下载或要求 key,所以冒烟测试和 CI 能零依赖跑起来。
 >
-> 两个子包的依赖方向:`query_online/` 里的 `retriever` 会用到 `build_embedd/` 的
-> `chunker`(拿 `Chunk` 结构)、`embedder`(查询也要向量化)、`vectorstore`(读向量库)——
-> 问答阶段读库和嵌入是必经一步;两者都由 `pipeline.py` 装配,`build_embedd/` 不会反向依赖
-> `query_online/`。
+> 分层依赖方向是单向的:`ingest/`、`store/`、`retrieve/`、`generate/` 都只依赖 `types.py`
+> (数据契约);`retrieve/` 另外会用到 `store/` 的 `embedder`(查询也要向量化)和
+> `vectorstore`(读向量库)——问答阶段读库和嵌入是必经一步。各阶段之间不互相 import,
+> 跨阶段装配只发生在 `pipeline.py`。
 
 ## 配置分三层(改配置前先看这里)
 
-`.env` 和 `src/config.py` 不是两种平级的「配置文件」,而是两层:
+`.env` 和 `rag/config.py` 不是两种平级的「配置文件」,而是两层:
 `.env` 只提供原始键值 → `config.py` 负责默认值、类型转换、派生路径和校验。
 
 | 层 | 放什么 | 例子 | 入库? |
 |---|---|---|---|
-| `.env`(本机私有) | 敏感信息、换机器就不同的值、能力开关 | `DEEPSEEK_API_KEY`、`LLM_MODEL`、`CHROMA_PERSIST_DIR`、`USE_RERANK` | ❌(模板 `.env.example` 入库) |
-| `src/config.py`(代码) | 所有默认值、类型转换、派生路径、启动校验 | `PROJECT_ROOT`、`DATA_DIR`、`CHUNK_SIZE`、`validate_config()` | ✅ |
+| `.env`(本机私有) | 敏感信息、换机器就不同的值、能力开关 | `DEEPSEEK_API_KEY`、`LLM_MODEL`、`INDEX_DIR`、`USE_RERANK` | ❌(模板 `.env.example` 入库) |
+| `rag/config.py`(代码) | 所有默认值、类型转换、派生路径、启动校验 | `PROJECT_ROOT`、`DATA_DIR`、`INDEX_DIR`、`CHUNK_SIZE`、`validate_config()` | ✅ |
 | 实验配置(评估时,后续引入) | 会影响指标、必须可复现的参数 | `chunk_size`、`top_k` | ✅ 随评估结果一起记录 |
 
 一个值该放哪,依次问四句:
@@ -135,25 +139,30 @@ rag_project/
 
 ## 参考文章
 
-`src/` 每个模块都对应教程中的一章:
+`rag/` 每个模块都对应教程中的一章:
 
 | 模块 | 参考文章 |
 |------|---------|
-| `build_embedd/loader.py` / `build_embedd/chunker.py` | [第 3 章 · 文档预处理与切分](https://www.wushixiongai.com/projects/rag-system/c/03-chunking) |
-| `build_embedd/embedder.py` | [第 4 章 · Embedding 选型](https://www.wushixiongai.com/projects/rag-system/c/04-embedding) |
-| `build_embedd/vectorstore.py` / `query_online/retriever.py` | [第 5 章 · 检索召回](https://www.wushixiongai.com/projects/rag-system/c/05-retrieval) |
-| `query_online/reranker.py` | [第 6 章 · 重排与检索优化](https://www.wushixiongai.com/projects/rag-system/c/06-reranking) |
-| `query_online/query_processor.py` | [第 7 章 · Query 理解与改写](https://www.wushixiongai.com/projects/rag-system/c/07-query-understanding) |
-| `query_online/generator.py` | [第 9 章 · 上下文问答与引用溯源](https://www.wushixiongai.com/projects/rag-system/c/09-citation) |
-| `tests/sample_qa.jsonl` | [第 10 章 · 系统评估与上线优化](https://www.wushixiongai.com/projects/rag-system/c/10-evaluation) |
+| `ingest/loader.py` / `ingest/chunker.py` | [第 3 章 · 文档预处理与切分](https://www.wushixiongai.com/projects/rag-system/c/03-chunking) |
+| `store/embedder.py` | [第 4 章 · Embedding 选型](https://www.wushixiongai.com/projects/rag-system/c/04-embedding) |
+| `store/vectorstore.py` / `retrieve/retriever.py` | [第 5 章 · 检索召回](https://www.wushixiongai.com/projects/rag-system/c/05-retrieval) |
+| `retrieve/reranker.py` | [第 6 章 · 重排与检索优化](https://www.wushixiongai.com/projects/rag-system/c/06-reranking) |
+| `retrieve/query_processor.py` | [第 7 章 · Query 理解与改写](https://www.wushixiongai.com/projects/rag-system/c/07-query-understanding) |
+| `generate/generator.py` | [第 9 章 · 上下文问答与引用溯源](https://www.wushixiongai.com/projects/rag-system/c/09-citation) |
+| `data/eval/sample_qa.jsonl` | [第 10 章 · 系统评估与上线优化](https://www.wushixiongai.com/projects/rag-system/c/10-evaluation) |
 
 ## 测试数据说明
 
-`scripts/generate_synthetic_data.py` 生成 3 份**完全虚构**的保险 PDF:
+`scripts/generate_synthetic_data.py` 生成 8 份**完全虚构**的保险语料(6 PDF + 2 Markdown):
 
 - `insurance_policy_v1.pdf` —— 主条款(等待期 90 天、犹豫期 15 天、现金价值公式、核辐射除外等)
 - `claim_guide.pdf` —— 理赔指南(报案、资料、时效、拒赔原因)
 - `product_brochure.pdf` —— 产品手册(营销口吻,与条款互为「同一事实不同表述」)
+- `health_disclosure.pdf` —— 健康告知与投保须知
+- `premium_and_cash_value.pdf` —— 费率与现金价值
+- `group_accident_policy.pdf` —— 团体意外险条款(干扰文档:数字与个人版刻意不同,检验检索会不会「串台」)
+- `faq.md` —— 常见问题 FAQ(交叉主题的 Markdown 文档)
+- `service_guide.md` —— 客户服务指南(长尾问题的 Markdown 文档)
 
 内容刻意与教程文章的案例呼应,方便你用代码亲手复现文章里讲到的现象。
 

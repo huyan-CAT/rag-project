@@ -15,11 +15,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src import config
-from src.build_embedd.chunker import Chunk, chunk_text
-from src.query_online.generator import build_messages, generate
-from src.query_online.query_processor import process_query
-from src.query_online.retriever import RetrievedChunk, Retriever
+from rag import config
+from rag.generate.generator import build_messages, generate
+from rag.ingest.chunker import chunk_text
+from rag.retrieve.query_processor import process_query
+from rag.retrieve.retriever import Retriever
+from rag.types import Chunk, RetrievedChunk
 
 
 # ─── 用「假组件」替换重型依赖,只为验证装配逻辑(鸭子类型,接口一致即可) ───

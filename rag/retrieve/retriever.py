@@ -5,23 +5,15 @@
 RRF(Reciprocal Rank Fusion)只看排名不看分数,天然绕开「两套分数量纲不同」的麻烦。
 """
 
+import logging
 import math
 import re
-from dataclasses import dataclass
 
-from ..build_embedd.chunker import Chunk
-from ..build_embedd.embedder import Embedder
-from ..build_embedd.vectorstore import VectorStore
-import logging
+from ..store.embedder import Embedder
+from ..store.vectorstore import VectorStore
+from ..types import Chunk, RetrievedChunk
+
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class RetrievedChunk:
-    """检索结果:一个 chunk 加上它的相关性得分(这里是 RRF 融合分)。"""
-
-    chunk: Chunk
-    score: float  # RRF 融合分数，分数来自两路查询：语义检索 和 BM25
 
 
 def _tokenize(text: str) -> list[str]:

@@ -10,11 +10,9 @@ overlap 也对齐到完整句子,尽量不把一句话拦腰切断。
 """
 
 import re
-from dataclasses import dataclass, field
 
-from src.config import CHUNK_SIZE
-
-from .loader import LoadedDoc
+from ..config import CHUNK_SIZE
+from ..types import Chunk, LoadedDoc
 
 # 结构边界:中文条款常见的「第N条 / 一、/(一)/ 1.」等;命中处优先开新块
 # 零宽前行断言在标题前切
@@ -28,16 +26,6 @@ _HEADING_RE = re.compile(
 )
 # 句子边界:用于超长段落的二次切分,以及对齐 overlap
 _SENT_RE = re.compile(r"(?<=[。!?；!?;\n])") # 用零宽后行断言在标点后切、保留标点
-
-
-@dataclass
-class Chunk:
-    """切分后的一个文本块。"""
-
-    text: str  # 这一块的文本
-    source: str  # 来源文件名(溯源用)
-    chunk_id: int  # 在所属文档内的序号
-    metadata: dict = field(default_factory=dict)
 
 
 def _split_units(text: str) -> list[str]:

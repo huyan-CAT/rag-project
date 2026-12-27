@@ -1,4 +1,4 @@
-"""完整版问答 —— 调用 src/pipeline.py 的端到端链路。
+"""完整版问答 —— 调用 rag/pipeline.py 的端到端链路。
 
 链路:Query 改写(第7章)→ 向量+BM25 双路检索(第5章)→ Cross-Encoder 重排(第6章)
      → 带引用的答案生成(第9章)。
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rich.console import Console
 
-from src.config import validate_config
+from rag.config import validate_config
 
 console = Console()
 
@@ -34,7 +34,7 @@ def main() -> None:
     query = sys.argv[1]
 
     console.print("🔧 装配 pipeline(首次会加载本地模型,稍候)…")
-    from src.pipeline import RAGPipeline
+    from rag.pipeline import RAGPipeline
 
     pipe = RAGPipeline()
     if pipe.store.count() == 0:

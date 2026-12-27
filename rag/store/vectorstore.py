@@ -6,7 +6,7 @@
 
 from pathlib import Path
 
-from .chunker import Chunk
+from ..types import Chunk
 
 
 class VectorStore:

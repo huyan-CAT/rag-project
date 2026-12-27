@@ -22,7 +22,10 @@ except ModuleNotFoundError:
 
 # ─── 路径 ─────────────────────────────────────────────────────────
 DATA_DIR = PROJECT_ROOT / "data" / "sample_docs"
-CHROMA_DIR = PROJECT_ROOT / os.getenv("CHROMA_PERSIST_DIR", "chroma_data")
+# 索引(向量库数据)目录;可用环境变量 INDEX_DIR 覆盖(相对路径基于 PROJECT_ROOT)
+INDEX_DIR = PROJECT_ROOT / os.getenv("INDEX_DIR", "data/index")
+# 评估集 / 评估报告目录(离线评估脚本用)
+EVAL_DIR = PROJECT_ROOT / "data" / "eval"
 
 # ─── LLM ──────────────────────────────────────────────────────────
 DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")

@@ -5,7 +5,7 @@
 参考文章:https://www.wsxdmx.com/projects/rag-system/c/06-reranking
 """
 
-from .retriever import RetrievedChunk
+from ..types import RetrievedChunk
 
 
 class Reranker:

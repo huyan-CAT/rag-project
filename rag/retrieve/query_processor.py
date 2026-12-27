@@ -11,31 +11,12 @@
 
 import json
 import re
-from dataclasses import dataclass, field
 
 from .. import config
+from ..types import ProcessedQuery
 
 # 口语 / 无意义词,规则兜底时删掉
 _FILLER = ["请问", "麻烦问下", "我想问一下", "想了解一下", "一下", "请", "啊", "呢", "呀", "吧", "哈"]
-
-
-@dataclass
-class ProcessedQuery:
-    """处理后的查询:一条规范化主查询 + 若干扩展查询。"""
-
-    original: str  # 用户原始问题
-    rewritten: str  # 改写后的规范查询
-    expansions: list[str] = field(default_factory=list)  # 同义 / 多角度扩展查询
-
-    def all_queries(self) -> list[str]:
-        """主查询 + 扩展去重,供检索逐个尝试。"""
-        seen, out = set(), []
-        for q in [self.rewritten, *self.expansions, self.original]:
-            q = q.strip()
-            if q and q not in seen:
-                seen.add(q)
-                out.append(q)
-        return out
 
 
 def _rule_rewrite(query: str) -> str:

@@ -6,23 +6,15 @@
 """
 
 import logging
-from dataclasses import dataclass, field
 from pathlib import Path
+
+from ..types import LoadedDoc
 
 logger = logging.getLogger(__name__)
 
 # 加载时认的后缀:PDF 走 load_pdf,Markdown 走 load_markdown
 PDF_SUFFIXES = {".pdf"}
 MARKDOWN_SUFFIXES = {".md", ".markdown"}
-
-
-@dataclass
-class LoadedDoc:
-    """加载后的单篇文档。"""
-
-    source: str  # 文件名,用于溯源(答案里告诉用户出处)
-    text: str  # 抽取出的全文纯文本
-    metadata: dict = field(default_factory=dict)  # 页数、字数等附加信息
 
 
 def load_pdf(path: Path) -> LoadedDoc:

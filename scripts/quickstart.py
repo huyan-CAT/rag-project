@@ -10,14 +10,14 @@
 import sys
 from pathlib import Path
 
-# 让脚本无论从哪个目录运行,都能 import 到 src.config
+# 让脚本无论从哪个目录运行,都能 import 到 rag.config
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from openai import OpenAI
 from pypdf import PdfReader
 from rich.console import Console
 
-from src.config import (
+from rag.config import (
     DATA_DIR,
     DEEPSEEK_API_KEY,
     DEEPSEEK_BASE_URL,
@@ -45,13 +45,13 @@ def load_all_docs() -> list[dict]:
 
 
 def naive_chunk(text: str, size: int = 120) -> list[str]:
-    """最朴素的定长切分(完整结构感知切分见 src/chunker.py)。"""
+    """最朴素的定长切分(完整结构感知切分见 rag/ingest/chunker.py)。"""
     text = text.replace("\n", "")
     return [text[i : i + size] for i in range(0, len(text), size) if text[i : i + size].strip()]
 
 
 def naive_retrieve(chunks: list[dict], query: str, top_k: int = 3) -> list[dict]:
-    """关键词字符重合度检索(向量 + BM25 混合检索见 src/retriever.py)。"""
+    """关键词字符重合度检索(向量 + BM25 混合检索见 rag/retrieve/retriever.py)。"""
     scored = []
     for c in chunks:
         score = sum(1 for ch in set(query) if ch.strip() and ch in c["text"])

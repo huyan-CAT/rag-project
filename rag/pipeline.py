@@ -10,14 +10,15 @@ scripts/build_index.py 调 build_index() 离线建库;scripts/ask.py 调 ask() �
 from pathlib import Path
 
 from . import config
-from .build_embedd.chunker import chunk_doc
-from .build_embedd.embedder import Embedder
-from .build_embedd.loader import load_dir
-from .build_embedd.vectorstore import VectorStore
-from .query_online.generator import Answer, generate
-from .query_online.query_processor import ProcessedQuery, process_query
-from .query_online.reranker import Reranker
-from .query_online.retriever import RetrievedChunk, Retriever
+from .generate.generator import generate
+from .ingest.chunker import chunk_doc
+from .ingest.loader import load_dir
+from .retrieve.query_processor import process_query
+from .retrieve.reranker import Reranker
+from .retrieve.retriever import Retriever
+from .store.embedder import Embedder
+from .store.vectorstore import VectorStore
+from .types import Answer, ProcessedQuery, RetrievedChunk
 
 
 class RAGPipeline:
@@ -27,9 +28,9 @@ class RAGPipeline:
         """装配各模块(连接向量库; 模型按需惰性加载)。
 
         Args:
-            persist_dir: 向量库持久化目录(默认取 config.CHROMA_DIR)
+            persist_dir: 索引持久化目录(默认取 config.INDEX_DIR)
         """
-        self.persist_dir = Path(persist_dir or config.CHROMA_DIR)
+        self.persist_dir = Path(persist_dir or config.INDEX_DIR)
         self.embedder = Embedder(config.EMBEDDING_MODEL)
         self.store = VectorStore(self.persist_dir)
         self.reranker = Reranker(config.RERANKER_MODEL) if config.USE_RERANK else None # 重排开关

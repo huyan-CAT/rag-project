@@ -19,7 +19,7 @@
 import sys
 from pathlib import Path
 
-# 让脚本无论从哪个目录运行,都能 import 到 src.config
+# 让脚本无论从哪个目录运行,都能 import 到 rag.config
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from reportlab.lib.pagesizes import A4
@@ -28,7 +28,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
-from src.config import DATA_DIR
+from rag.config import DATA_DIR
 
 # 注册中文字体(reportlab 自带,无需下载)
 _CJK_FONT = "STSong-Light"

@@ -16,11 +16,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rich.console import Console
 
-from src.config import CHROMA_DIR, DATA_DIR
+from rag.config import DATA_DIR, INDEX_DIR
 
 console = Console()
 
-# 建库认的后缀:PDF + Markdown(与 src/build_embedd/loader.py 保持一致)
+# 建库认的后缀:PDF + Markdown(与 rag/ingest/loader.py 保持一致)
 SUPPORTED_SUFFIXES = {".pdf", ".md", ".markdown"}
 
 
@@ -36,14 +36,14 @@ def main() -> None:
         sys.exit(1)
 
     console.print("🔧 装配 pipeline(首次会加载 bge-m3,可能要等一会儿)…")
-    from src.pipeline import RAGPipeline  # 在校验之后再 import,避免无谓地拉起重型依赖
+    from rag.pipeline import RAGPipeline  # 在校验之后再 import,避免无谓地拉起重型依赖
 
     pipe = RAGPipeline()
     console.print(f"📚 从 [bold]{DATA_DIR}[/bold] 建库…")
     n = pipe.build_index()
     total = pipe.store.count()
     console.print(f"\n✅ 建库完成:本次写入 [bold]{n}[/bold] 个 chunk,库中共 [bold]{total}[/bold] 个。")
-    console.print(f"[dim]向量库位置:{CHROMA_DIR}[/dim]")
+    console.print(f"[dim]索引位置:{INDEX_DIR}[/dim]")
     console.print('\n下一步:python scripts/ask.py "等待期是多少天?"')
 
 

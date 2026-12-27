@@ -4,11 +4,10 @@
 做到「有据可查、不瞎编」。
 """
 
-from dataclasses import dataclass, field
 import re
 
 from .. import config
-from .retriever import RetrievedChunk
+from ..types import Answer, RetrievedChunk
 
 # 系统提示:把「仅依据资料 + 标来源 + 没有就拒答」写死,是防幻觉的第一道闸
 _SYSTEM_PROMPT = (
@@ -17,14 +16,6 @@ _SYSTEM_PROMPT = (
     "2) 在用到资料的地方用 [编号] 标注,编号必须是上面资料里真实存在的序号;每个[n] 只用在其原话真正支持的那句话后面,资料里没写的内容不挂编号,不要把多条资料的内容合并到一句里只标一个编号,也不要用没有引用到的编号凑数;\n"
     "3) 回答简洁、用词通俗,面向没有保险背景的普通用户。"
 )
-
-
-@dataclass
-class Answer:
-    """生成的答案 + 引用来源。"""
-
-    text: str  # 答案正文
-    sources: list[str] = field(default_factory=list)  # 引用到的来源文件名
 
 
 def _format_contexts(contexts: list[RetrievedChunk]) -> str:
