@@ -81,7 +81,7 @@ class RAGPipeline:
             logger.debug("【retrieve】正在检索: %s", q)
             for rc in self.retriever.retrieve(
                 q,
-                top_k=config.RETRIEVE_TOP_N,
+                top_k=config.TOP_K,
                 top_n=config.RETRIEVE_TOP_N
                 ):
                 key = f"{rc.chunk.source}#{rc.chunk.chunk_id}"

@@ -41,8 +41,9 @@ RERANKER_MODEL = os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-v2-m3")
 CHUNK_SIZE = 512  # 每个 chunk 目标字符数
 CHUNK_OVERLAP = 50  # 相邻 chunk 重叠字符数,避免把一句话拦腰切断
 RETRIEVE_TOP_N = 20  # 召回候选池大小:双路各取前 N 再融合
+TOP_K = 5  # 检索直接返回的条数
 RERANK_TOP_K = 5  # 重排后保留、最终喂给 LLM 的条数
-TOP_K = 5  # 不开重排时,检索直接返回的条数
+
 
 # 开关:没装重型模型 / 想先跑通时,可在 .env 里关掉(设为 0 / false)
 USE_RERANK = os.getenv("USE_RERANK", "1").lower() not in ("0", "false", "no")

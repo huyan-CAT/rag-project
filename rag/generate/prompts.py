@@ -25,6 +25,7 @@ def format_contexts(contexts: list[RetrievedChunk]) -> str:
 
 def build_messages(query: str, contexts: list[RetrievedChunk]) -> list[dict]:
     """构造发给 LLM 的 messages(纯函数,不发网络,便于单测 / 核查 prompt)。"""
+    
     user_prompt = f"【参考资料】\n{format_contexts(contexts)}\n\n【问题】\n{query}"
     return [
         {"role": "system", "content": SYSTEM_PROMPT},

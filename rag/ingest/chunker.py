@@ -10,7 +10,6 @@ overlap 也对齐到完整句子,尽量不把一句话拦腰切断。
 
 import re
 
-from ..config import CHUNK_SIZE
 from ..types import Chunk, LoadedDoc
 
 # 结构边界:中文条款常见的「第N条 / 一、/(一)/ 1.」等;命中处优先开新块
@@ -27,7 +26,7 @@ _HEADING_RE = re.compile(
 _SENT_RE = re.compile(r"(?<=[。!?；!?;\n])") # 用零宽后行断言在标点后切、保留标点
 
 
-def _split_units(text: str) -> list[str]:
+def _split_units(text: str, chunk_size: int) -> list[str]:
     """先按结构边界
     切成「语义单元」,过长的单元再按句子切碎。"""
     units: list[str] = []
@@ -36,7 +35,7 @@ def _split_units(text: str) -> list[str]:
         if not block:
             continue
         # 单个结构块不算太长就整体保留;太长则按句子拆成更小的单元
-        if len(block) <= CHUNK_SIZE * 2:
+        if len(block) <= chunk_size * 2:
             units.append(block)
         else:
             units.extend(s for s in _SENT_RE.split(block) if s.strip())
@@ -86,7 +85,7 @@ def chunk_text(
                 )
         buf = ""
 
-    for unit in _split_units(text):
+    for unit in _split_units(text, chunk_size):
         # 装得下就继续累积;装不下就先把当前块收口,再带 overlap 开新块
         if buf and len(buf) + len(unit) > chunk_size:
             prev = buf

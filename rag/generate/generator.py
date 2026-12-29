@@ -28,6 +28,7 @@ def generate(query: str, contexts: list[RetrievedChunk]) -> Answer:
     """
     if not contexts:  # 没检索到 → 拒答,而不是让模型瞎编
         return Answer(text="根据现有资料无法确定。没有检索到与该问题相关的内容。", sources=[])
+    
     logger.info("【答案生成】调用 %s 生成答案(上下文 %d 条)", config.LLM_MODEL, len(contexts))
     from langchain_openai import ChatOpenAI  # 惰性导入
 
