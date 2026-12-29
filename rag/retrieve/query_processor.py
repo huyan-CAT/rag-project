@@ -69,6 +69,13 @@ def _llm_rewrite(query: str) -> ProcessedQuery:
         )
 
 
+def has_llm_key() -> bool:
+    """判断是否配了可用的 DeepSeek key(模板占位符 sk-your-key-here 视为未填)。
+    """
+    key = config.DEEPSEEK_API_KEY
+    return bool(key) and not key.startswith("sk-your-key")
+
+
 def process_query(query: str) -> ProcessedQuery:
     """开关。对原始查询做理解、改写与扩展。
 
@@ -78,7 +85,7 @@ def process_query(query: str) -> ProcessedQuery:
     Returns:
         ProcessedQuery
     """
-    has_key = config.DEEPSEEK_API_KEY and not config.DEEPSEEK_API_KEY.startswith("sk-your-key")
+    has_key = has_llm_key()
     # 有开关，是否开启改写
     if config.USE_QUERY_REWRITE and has_key:
         try:

@@ -11,7 +11,7 @@
 | 🅰️ **快速体验**(30 秒) | 只要 DeepSeek key | 不建库、不下模型,关键词检索 + LLM,先确认「能跑出答案」 |
 | 🅱️ **完整链路**(推荐) | key + 本地模型(约 2GB) | 向量+BM25 检索 → 重排 → 带引用生成,就是文章讲的那套 |
 
-> 下面命令用 macOS / Linux 的 `python3` / `pip3`;Windows 换成 `python` / `pip`(或 `py -3`)。跑不通看 [TROUBLESHOOTING.md](../TROUBLESHOOTING.md)。
+> 下面命令用 macOS / Linux 的 `python3` / `pip3`;Windows 换成 `python` / `pip`(或 `py -3`)。
 
 ### 路径 A:快速体验
 
@@ -83,6 +83,10 @@ python3 scripts/evaluate.py --top-k 3 --out report.json   # 只看前 3 条,并�
 
 > 改写/重排开关是 `config` 的模块级常量(import 时读环境变量),脚本按 CLI 参数**显式**覆盖它们,
 > `.env` 里的开关在评估时不生效——同一条命令永远得到同一份结果。
+>
+> `--rewrite` 还需要一个可用的 `DEEPSEEK_API_KEY`:没有 key 时 `query_processor` 会静默降级成规则版,
+> 所以脚本会先打一行 ⚠️ 提示,并且打印与 `--out` 报告里的 `rewrite` 都按**实际生效**的模式记录
+> (`llm` / `rule`;另存 `rewrite_requested` 便于追溯是"没传参"还是"传了但没 key")。
 
 当前基线(`CHUNK_SIZE=512` / `CHUNK_OVERLAP=50` / 库中 9 个 chunk / 规则改写 + 不重排):
 
@@ -212,8 +216,6 @@ rag_project/
 内容刻意与教程文章的案例呼应,方便你用代码亲手复现文章里讲到的现象。
 
 ## 常见问题
-
-> 跨平台命令、`command not found: pip`、`SSL: CERTIFICATE_VERIFY_FAILED` 等通用问题见仓库根的 [TROUBLESHOOTING.md](../TROUBLESHOOTING.md)。
 
 - **`❌ 缺少 DEEPSEEK_API_KEY`**:`cp .env.example .env` 后编辑 `.env` 填入即可。
 - **`pip3 install` 慢 / 卡在 torch、chromadb**:`sentence-transformers` 会带 PyTorch,体积大;

@@ -8,7 +8,7 @@ top-K 上下文里,算 Hit@1 / Hit@3 / Hit@5 和 MRR。
 用法:
   python scripts/evaluate.py                 # 默认:规则改写 + 不重排(快、免费、可复现)
   python scripts/evaluate.py --rerank        # 加 Cross-Encoder 重排(要加载重排模型)
-  python scripts/evaluate.py --rewrite       # 开 LLM 改写
+  python scripts/evaluate.py --rewrite       # 开 LLM 改写(要 DEEPSEEK_API_KEY;没有就自动降级规则版)
   python scripts/evaluate.py --top-k 3 --limit 10 --out report.json
 
 注意:改写/重排开关是 config 的模块级常量(import 时读环境变量),
@@ -78,7 +78,7 @@ def main() -> None:
 
     from rag import config
     from rag.pipeline import RAGPipeline
-    from rag.retrieve.query_processor import process_query
+    from rag.retrieve.query_processor import has_llm_key, process_query
 
     qa_path = Path(args.qa) if args.qa else config.EVAL_DIR / "sample_qa.jsonl"
     if not qa_path.is_file():
@@ -86,6 +86,12 @@ def main() -> None:
         sys.exit(1)
     top_k = args.top_k or config.RERANK_TOP_K
     items = load_qa(qa_path, args.limit)
+
+    # 改写「实际生效」的模式:没可用 key 时 query_processor 会静默降级成规则版,
+    llm_rewrite = args.rewrite and has_llm_key()
+    rewrite_mode = "LLM" if llm_rewrite else "规则"
+    if args.rewrite and not has_llm_key():
+        console.print("[yellow]⚠️  --rewrite 需要 DEEPSEEK_API_KEY:当前没有可用 key,本次实际按规则改写跑[/yellow]")
 
     console.print(f"📏 评估集:[bold]{qa_path}[/bold]({len(items)} 题),看前 [bold]{top_k}[/bold] 条上下文")
     console.print("🔧 装配 pipeline(首次会加载 bge-m3,可能要等一会儿)…")
@@ -95,10 +101,12 @@ def main() -> None:
         console.print("[red]❌ 向量库是空的,先建库:python scripts/build_index.py[/red]")
         sys.exit(1)
 
+    rerank_on = pipe.reranker is not None  # 实际生效的重排(由 config.USE_RERANK 决定)
+
     console.print(
         f"[dim]配置:chunk_size={config.CHUNK_SIZE} overlap={config.CHUNK_OVERLAP} "
-        f"库中 chunk={pipe.store.count()} 改写={'LLM' if args.rewrite else '规则'} "
-        f"重排={'开' if pipe.reranker is not None else '关'}[/dim]\n"
+        f"库中 chunk={pipe.store.count()} 改写={rewrite_mode} "
+        f"重排={'开' if rerank_on else '关'}[/dim]\n"
     )
 
     table = Table(header_style="bold")
@@ -160,7 +168,7 @@ def main() -> None:
     console.print(f"  MRR:{mrr:.4f}")
     console.print(
         f"[dim]  配置:chunk_size={config.CHUNK_SIZE} overlap={config.CHUNK_OVERLAP} "
-        f"改写={'LLM' if args.rewrite else '规则'} 重排={'开' if args.rerank else '关'} top_k={top_k}[/dim]"
+        f"改写={rewrite_mode} 重排={'开' if rerank_on else '关'} top_k={top_k}[/dim]"
     )
 
     if args.out:
@@ -169,14 +177,15 @@ def main() -> None:
             "config": {
                 "qa": str(qa_path),
                 "top_k": top_k,
-                "rewrite": "llm" if args.rewrite else "rule",
-                "rerank": bool(args.rerank),
+                "rewrite": "llm" if llm_rewrite else "rule",
+                "rewrite_requested": bool(args.rewrite),  # 传了 --rewrite 但没 key 时实际是 rule
+                "rerank": rerank_on,
                 "chunk_size": config.CHUNK_SIZE,
                 "chunk_overlap": config.CHUNK_OVERLAP,
                 "retrieve_top_n": config.RETRIEVE_TOP_N,
                 "index_chunks": pipe.store.count(),
                 "embedding_model": config.EMBEDDING_MODEL,
-                "reranker_model": config.RERANKER_MODEL if args.rerank else None,
+                "reranker_model": config.RERANKER_MODEL if rerank_on else None,
             },
             "summary": summary,
             "results": results,
